@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  mysqldb:
+    image: mysql:8.0
+    container_name: mysql-container
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: mydb      
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql # Named volume for data persistence
+    networks:
+      - pms-network # Connect to the shared network
+    healthcheck: # Healthcheck configuration
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  pms-app:
+    build: .      
+    container_name: pms-app-container
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysqldb:3306/mydb # Use the service name as the host
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    networks:
+      - pms-network # Connect to the shared network
+    depends_on:
+      mysqldb:
+        condition: service_healthy # Ensure the database is healthy before starting the app
+
+volumes:
+  mysql_data: # Define the named volume
+
+networks:
+  pms-network: # Define the custom network
+    driver: bridge
